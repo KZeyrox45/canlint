@@ -22,12 +22,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configure
+      # CMAKE_CXX_FLAGS holds the toolchain defaults on MSVC (/EHsc among them), so it is only
+      # overridden on the leg that has extra flags; an empty override breaks the MSVC build.
+      - name: Configure (with extra CXX flags)
+        if: matrix.cxx_flags != ''
         run: >
           cmake -B build
           -DCMAKE_BUILD_TYPE=Debug
           -DCANLINT_WERROR=ON
           "-DCMAKE_CXX_FLAGS=${{ matrix.cxx_flags }}"
+
+      - name: Configure
+        if: matrix.cxx_flags == ''
+        run: >
+          cmake -B build
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCANLINT_WERROR=ON
 
       - name: Build
         run: cmake --build build --config Debug --parallel
