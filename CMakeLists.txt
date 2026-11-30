@@ -29,6 +29,7 @@ endfunction()
 # Everything except src/main.cpp; later tasks add the dbc/ and codec/ sources here.
 add_library(canlint_core STATIC
   src/cli/args.cpp
+  src/dbc/lexer.cpp
 )
 target_include_directories(canlint_core PUBLIC src)
 canlint_enable_warnings(canlint_core)

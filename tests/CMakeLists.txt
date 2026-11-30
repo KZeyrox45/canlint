@@ -16,5 +16,15 @@ add_executable(canlint_tests
 target_link_libraries(canlint_tests PRIVATE canlint_core GTest::gtest_main)
 canlint_enable_warnings(canlint_tests)
 
+# A separate executable keeps the "args." prefix honest: gtest_discover_tests applies
+# TEST_PREFIX to every test in its target, so lexer tests in canlint_tests would be
+# registered as "args.Lexer.*".
+add_executable(canlint_lexer_tests
+  test_lexer.cpp
+)
+target_link_libraries(canlint_lexer_tests PRIVATE canlint_core GTest::gtest_main)
+canlint_enable_warnings(canlint_lexer_tests)
+
 include(GoogleTest)
 gtest_discover_tests(canlint_tests TEST_PREFIX "args.")
+gtest_discover_tests(canlint_lexer_tests TEST_PREFIX "lexer.")
