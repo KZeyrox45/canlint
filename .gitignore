@@ -1,0 +1,19 @@
+# Build output
+build/
+out/
+cmake-build-*/
+compile_commands.json
+CMakeUserPresets.json
+
+# Test data
+corpus/
+
+# Controller scratch directory
+.superpowers/
+
+# Editors and IDEs
+.vs/
+.vscode/
+.idea/
+.cache/
+*.user
