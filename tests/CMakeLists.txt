@@ -51,6 +51,12 @@ add_executable(canlint_physical_tests
 target_link_libraries(canlint_physical_tests PRIVATE canlint_core GTest::gtest_main)
 canlint_enable_warnings(canlint_physical_tests)
 
+add_executable(canlint_mux_tests
+  test_mux.cpp
+)
+target_link_libraries(canlint_mux_tests PRIVATE canlint_core GTest::gtest_main)
+canlint_enable_warnings(canlint_mux_tests)
+
 include(GoogleTest)
 gtest_discover_tests(canlint_tests TEST_PREFIX "args.")
 gtest_discover_tests(canlint_lexer_tests TEST_PREFIX "lexer.")
@@ -58,3 +64,4 @@ gtest_discover_tests(canlint_parser_tests TEST_PREFIX "parser.")
 gtest_discover_tests(canlint_validator_tests TEST_PREFIX "validator.")
 gtest_discover_tests(canlint_bitcodec_tests TEST_PREFIX "bitcodec.")
 gtest_discover_tests(canlint_physical_tests TEST_PREFIX "physical.")
+gtest_discover_tests(canlint_mux_tests TEST_PREFIX "mux.")

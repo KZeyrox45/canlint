@@ -32,6 +32,7 @@ add_library(canlint_core STATIC
   src/dbc/bitcodec.cpp
   src/dbc/bits.cpp
   src/dbc/lexer.cpp
+  src/dbc/mux.cpp
   src/dbc/parser.cpp
   src/dbc/physical.cpp
   src/dbc/validator.cpp
