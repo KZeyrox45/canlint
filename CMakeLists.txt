@@ -37,6 +37,8 @@ add_library(canlint_core STATIC
   src/dbc/physical.cpp
   src/dbc/validator.cpp
   src/diagnostics.cpp
+  src/io/candump_reader.cpp
+  src/io/csv_reader.cpp
   src/report/json_report.cpp
 )
 target_include_directories(canlint_core PUBLIC src)
