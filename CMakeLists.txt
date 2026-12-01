@@ -33,6 +33,7 @@ add_library(canlint_core STATIC
   src/dbc/bits.cpp
   src/dbc/lexer.cpp
   src/dbc/parser.cpp
+  src/dbc/physical.cpp
   src/dbc/validator.cpp
   src/diagnostics.cpp
   src/report/json_report.cpp
