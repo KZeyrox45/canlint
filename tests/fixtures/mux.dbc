@@ -1,0 +1,6 @@
+VERSION "1.0"
+
+BO_ 200 Muxed: 8 ECU
+ SG_ Mode M : 0|8@1+ (1,0) [0|255] "" Vector__XXX
+ SG_ Speed m2 : 8|16@1+ (0.1,0) [0|6553.5] "km/h" Vector__XXX
+ SG_ Temp m3 : 8|16@1- (1,-40) [-40|215] "degC" Vector__XXX
