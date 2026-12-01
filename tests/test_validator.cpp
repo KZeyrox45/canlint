@@ -178,6 +178,45 @@ TEST(Validator, ZeroSizeSignalIsAnError) {
   EXPECT_TRUE(diags.has_code("DBC0010"));
 }
 
+// Ruling A: two signals under the same multiplexor with different mux values are never in the
+// same frame, so sharing bits is legal.
+TEST(Validator, MuxedSignalsWithDifferentValuesMayShareBits) {
+  const std::string src =
+      "BO_ 100 A: 8 ECU\n"
+      " SG_ Mux M : 0|8@1+ (1,0) [0|0] \"\" ECU\n"
+      " SG_ Two m2 : 8|8@1+ (1,0) [0|0] \"\" ECU\n"
+      " SG_ Three m3 : 8|8@1+ (1,0) [0|0] \"\" ECU\n";
+  DiagnosticSink parse_diags;
+  DiagnosticSink diags;
+  validate(parse_text(src, parse_diags), diags);
+  EXPECT_FALSE(diags.has_code("DBC0001"));
+}
+
+// Ruling A: an untagged signal is present in every frame, so it still collides with a muxed one.
+TEST(Validator, MuxedSignalOverlapsPlainSignal) {
+  const std::string src =
+      "BO_ 100 A: 8 ECU\n"
+      " SG_ Plain : 8|8@1+ (1,0) [0|0] \"\" ECU\n"
+      " SG_ Two m2 : 8|8@1+ (1,0) [0|0] \"\" ECU\n";
+  DiagnosticSink parse_diags;
+  DiagnosticSink diags;
+  validate(parse_text(src, parse_diags), diags);
+  EXPECT_TRUE(diags.has_code("DBC0001"));
+}
+
+// Ruling B: a 64-byte CAN FD frame may place a signal anywhere inside its payload, so the
+// Classic-CAN start-bit bound must not fire.
+TEST(Validator, CanFdStartBitBeyond63IsAllowed) {
+  const std::string src =
+      "BO_ 100 A: 64 ECU\n"
+      " SG_ X : 300|8@1+ (1,0) [0|0] \"\" ECU\n";
+  DiagnosticSink parse_diags;
+  DiagnosticSink diags;
+  validate(parse_text(src, parse_diags), diags);
+  EXPECT_FALSE(diags.has_code("DBC0006"));
+  EXPECT_FALSE(diags.has_code("DBC0002"));
+}
+
 TEST(Validator, DuplicateMuxValueIsAnError) {
   const std::string src =
       "BO_ 100 A: 8 ECU\n"

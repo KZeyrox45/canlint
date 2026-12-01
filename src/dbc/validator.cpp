@@ -1,11 +1,13 @@
 #include "dbc/validator.h"
 
+#include <array>
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 #include "dbc/bits.h"
 
@@ -25,7 +27,7 @@ constexpr const char* kZeroSize = "DBC0010";
 constexpr const char* kDuplicateMuxValue = "DBC0011";
 constexpr const char* kNarrowValtype = "DBC0012";
 
-// A CAN FD payload is at most 64 bytes, so 512 bits cover every message the rules accept.
+// A CAN FD payload is at most 64 bytes, so 512 bits cover every frame the rules accept.
 constexpr std::size_t kOccupancyBits = 512;
 
 void signal_diagnostic(DiagnosticSink& sink, const char* code, const dbc::Message& message,
@@ -36,7 +38,9 @@ void signal_diagnostic(DiagnosticSink& sink, const char* code, const dbc::Messag
 
 void validate_signals(const dbc::Message& message, DiagnosticSink& sink) {
   const uint64_t payload_bits = static_cast<uint64_t>(message.length) * 8;
-  std::bitset<kOccupancyBits> used;
+  // Bits occupied by untagged signals, and per bit the mux values that claim it.
+  std::bitset<kOccupancyBits> untagged_bits;
+  std::array<std::vector<int>, kOccupancyBits> muxed_bits;
   std::unordered_set<std::string> names;
   std::unordered_set<int> mux_values;
   bool has_multiplexor = false;
@@ -64,17 +68,26 @@ void validate_signals(const dbc::Message& message, DiagnosticSink& sink) {
                             std::to_string(signal.size) + " (valtype needs 32 or 64 bits)");
     }
 
-    // The two guards below keep every bit index inside the occupancy set: size 0 has no bits,
-    // and a signal with size > 64 or start bit > 63 is rejected before it is walked.
+    // The guards below keep every bit index inside the occupancy set: size 0 has no bits, a
+    // signal wider than 64 bits is rejected, and the start-bit bound only exists for Classic CAN.
+    // A CAN FD frame (more than 8 bytes) may legally place a signal at bit 300.
     if (signal.size == 0) {
       signal_diagnostic(sink, kZeroSize, message, signal, "has size 0");
       continue;
     }
-    if (signal.start_bit > 63 || signal.size > 64) {
-      signal_diagnostic(sink, kOutOfRange, message, signal,
-                        "has start bit " + std::to_string(signal.start_bit) + " and size " +
-                            std::to_string(signal.size) +
-                            "; the supported maximum is start bit 63 and size 64");
+    const bool start_out_of_range = message.length <= 8 && signal.start_bit > 63;
+    const bool size_out_of_range = signal.size > 64;
+    if (start_out_of_range || size_out_of_range) {
+      std::string detail;
+      if (start_out_of_range) {
+        detail = "has start bit " + std::to_string(signal.start_bit) + " in a frame of " +
+                 std::to_string(message.length) + " bytes; the maximum start bit is 63";
+      }
+      if (size_out_of_range) {
+        if (!detail.empty()) detail += " and ";
+        detail += "has size " + std::to_string(signal.size) + "; the maximum is 64 bits";
+      }
+      signal_diagnostic(sink, kOutOfRange, message, signal, detail);
       continue;
     }
 
@@ -86,8 +99,30 @@ void validate_signals(const dbc::Message& message, DiagnosticSink& sink) {
         beyond = true;
         continue;
       }
-      if (used.test(index)) overlaps = true;
-      used.set(index);
+      // A message longer than 64 bytes is already DBC0009; there is no room to track its bits,
+      // and it cannot be decoded anyway.
+      if (index >= kOccupancyBits) continue;
+      const auto slot = static_cast<std::size_t>(index);
+      const bool taken_by_untagged = untagged_bits.test(slot);
+      const std::vector<int>& takers = muxed_bits[slot];
+      if (signal.mux_value < 0) {
+        // A signal with no mux tag is present in every frame, so any occupant collides.
+        if (taken_by_untagged || !takers.empty()) overlaps = true;
+        untagged_bits.set(slot);
+      } else {
+        // Same multiplexor, different mux value: the two signals are never in the same frame.
+        if (taken_by_untagged) {
+          overlaps = true;
+        } else {
+          for (const int value : takers) {
+            if (value == signal.mux_value) {
+              overlaps = true;
+              break;
+            }
+          }
+        }
+        muxed_bits[slot].push_back(signal.mux_value);
+      }
     }
     if (beyond) {
       signal_diagnostic(sink, kBeyondPayload, message, signal,
@@ -95,7 +130,7 @@ void validate_signals(const dbc::Message& message, DiagnosticSink& sink) {
     }
     if (overlaps) {
       signal_diagnostic(sink, kOverlap, message, signal,
-                        "overlaps an earlier signal in the same message");
+                        "overlaps an earlier signal in the same frame");
     }
   }
 
