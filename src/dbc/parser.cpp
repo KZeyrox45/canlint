@@ -73,6 +73,8 @@ class Parser {
         parse_version(db);
       } else if (is_word(cur_, "SIG_VALTYPE_")) {
         parse_sig_valtype(db);
+      } else if (is_word(cur_, "VAL_")) {
+        parse_value_table(db);
       } else {
         warn(kSkipped, "skipping unsupported section '" + cur_.text + "'", cur_.line);
         skip_line();
@@ -178,6 +180,7 @@ class Parser {
       skip_malformed("BO_", line);
       return;
     }
+    msg.line = line;
     skip_rest_of_line(line);
 
     // Signals belong to the message that immediately precedes them.
@@ -231,9 +234,19 @@ class Parser {
 
     signal.start_bit = start;
     signal.size = size;
-    while (cur_.kind == TokKind::Identifier && cur_.line == line) {
-      signal.receivers.push_back(cur_.text);
-      advance();
+    signal.line = line;
+    // Receivers are comma-separated. The comma must be consumed here: leaving it unread strands
+    // the rest of the line and every following SG_ line of the same message looks like a new
+    // top-level section.
+    while (cur_.line == line) {
+      if (cur_.kind == TokKind::Identifier) {
+        signal.receivers.push_back(cur_.text);
+        advance();
+      } else if (cur_.kind == TokKind::Symbol && cur_.text == ",") {
+        advance();
+      } else {
+        break;
+      }
     }
     return true;
   }
@@ -262,6 +275,21 @@ class Parser {
       return;
     }
     warn(kUnknownValtype, "SIG_VALTYPE_ names unknown message " + std::to_string(id), line);
+  }
+
+  // VAL_ <id> <signal> <value> "<text>" ... ; — the values are not needed yet, but the
+  // reference is kept so the validator can check that the message and signal exist.
+  void parse_value_table(Database& db) {
+    const int line = cur_.line;
+    advance();
+    ValueTableRef ref;
+    ref.line = line;
+    if (!take_uint(ref.message_id) || !take_identifier(ref.signal)) {
+      skip_malformed("VAL_", line);
+      return;
+    }
+    db.value_table_refs.push_back(std::move(ref));
+    skip_rest_of_line(line);
   }
 
   Lexer lexer_;

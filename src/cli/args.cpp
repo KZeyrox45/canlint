@@ -30,5 +30,7 @@ void print_usage(std::ostream& out) {
       << "commands:\n"
       << "  lint    report problems in a DBC file\n"
       << "  decode  decode a CAN log using a DBC file\n"
-      << "  bench   measure streaming decode throughput\n";
+      << "  bench   measure streaming decode throughput\n"
+      << "\n"
+      << "lint also accepts --json to print the report as JSON.\n";
 }

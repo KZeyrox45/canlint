@@ -122,3 +122,18 @@ TEST(Parser, DiagnosticCarriesTriggeringLine) {
   EXPECT_EQ(d.all()[0].code, "DBC0100");
   EXPECT_EQ(d.all()[0].line, 3);
 }
+
+// Receivers are comma-separated. An unread comma used to strand the rest of the line, so every
+// following SG_ line of the same message was reported as an unsupported top-level section.
+TEST(Parser, ReadsCommaSeparatedReceiversAndKeepsSignals) {
+  const std::string src =
+      "BO_ 100 A: 8 ECU\n"
+      " SG_ X : 0|8@1+ (1,0) [0|0] \"\" ECU,TCU\n"
+      " SG_ Y : 8|8@1+ (1,0) [0|0] \"\" ECU\n";
+  DiagnosticSink d;
+  auto db = parse_database(src, d);
+  EXPECT_FALSE(d.has_code("DBC0100"));
+  ASSERT_EQ(db.messages.size(), 1u);
+  ASSERT_EQ(db.messages[0].signals.size(), 2u);
+  EXPECT_EQ(db.messages[0].signals[0].receivers.size(), 2u);
+}

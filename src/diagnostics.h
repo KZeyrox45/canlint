@@ -22,3 +22,7 @@ class DiagnosticSink {
  private:
   std::vector<Diagnostic> items_;
 };
+
+// DBC0005 and DBC0008 are conformance warnings and DBC0100/DBC0101 are parse notices; every
+// other code is an error. The exit code counts errors only, so a parse notice never fails a run.
+bool is_warning(std::string_view code);
