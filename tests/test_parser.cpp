@@ -51,6 +51,39 @@ TEST(Parser, ParsesMultiplexorAndMuxedValue) {
   EXPECT_TRUE(db.messages[0].signals[2].is_signed);
 }
 
+// An overflowing literal must be a malformed number, not an infinite factor.
+TEST(Parser, RejectsNonFiniteNumber) {
+  const std::string src =
+      "VERSION \"1.0\"\n"
+      "BO_ 100 Status: 8 ECU\n"
+      " SG_ X : 0|8@1+ (1e999,0) [0|0] \"\" ECU\n";
+  DiagnosticSink d;
+  auto db = parse_database(src, d);
+  EXPECT_TRUE(d.has_code("DBC0100"));
+  ASSERT_EQ(db.messages.size(), 1u);
+  EXPECT_TRUE(db.messages[0].signals.empty());
+}
+
+// SIG_VALTYPE_ carries 1 or 2 only; the same token also covers values that fit the uint32_t
+// token but not int.
+TEST(Parser, SigValtypeRejectsOutOfRangeValue) {
+  for (const char* value : {"3", "4294967295", "4294967296"}) {
+    SCOPED_TRACE(value);
+    const std::string src =
+        "VERSION \"1.0\"\n"
+        "BO_ 100 Status: 8 ECU\n"
+        " SG_ Speed : 0|16@1+ (0.25,0) [0|16383.75] \"km/h\" Vector__XXX\n"
+        "SIG_VALTYPE_ 100 Speed : " +
+        std::string(value) + " ;\n";
+    DiagnosticSink d;
+    auto db = parse_database(src, d);
+    EXPECT_TRUE(d.has_code("DBC0100"));
+    ASSERT_EQ(db.messages.size(), 1u);
+    ASSERT_EQ(db.messages[0].signals.size(), 1u);
+    EXPECT_EQ(db.messages[0].signals[0].valtype, 0);
+  }
+}
+
 // SIG_VALTYPE_ must not abort parsing when it names a signal that does not exist.
 TEST(Parser, SigValtypeOnUnknownSignalWarnsAndContinues) {
   const std::string src =

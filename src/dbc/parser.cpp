@@ -1,6 +1,7 @@
 #include "dbc/parser.h"
 
 #include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -120,8 +121,12 @@ class Parser {
     return true;
   }
 
+  // An overflowing literal (1e999) makes strtod return HUGE_VAL and still consume the whole
+  // token; such a value is a malformed number, not a usable coefficient.
   bool take_double(double& out) {
-    if (cur_.kind != TokKind::Number || !parse_double(cur_.text, out)) return false;
+    if (cur_.kind != TokKind::Number || !parse_double(cur_.text, out) || !std::isfinite(out)) {
+      return false;
+    }
     advance();
     return true;
   }
@@ -239,7 +244,8 @@ class Parser {
     uint32_t id = 0;
     std::string name;
     uint32_t value = 0;
-    if (!take_uint(id) || !take_identifier(name) || !take_symbol(":") || !take_uint(value)) {
+    if (!take_uint(id) || !take_identifier(name) || !take_symbol(":") || !take_uint(value) ||
+        (value != 1 && value != 2)) {
       skip_malformed("SIG_VALTYPE_", line);
       return;
     }
