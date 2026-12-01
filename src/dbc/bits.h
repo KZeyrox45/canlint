@@ -4,13 +4,12 @@
 
 #include "dbc/ast.h"
 
-// The physical bits a signal occupies, in the order the codec reads them, most significant bit
-// first: Intel signals run upwards from the start bit (so the list is ascending), Motorola
-// signals run downwards and wrap from bit 0 of a byte to bit 7 of the previous one (so the list
-// is the signal's own bit order, not sorted). Bit 8*k+i means byte k, bit i.
+// The physical bits a signal occupies, in the order the codec reads them. Bit 8*k+i means byte k,
+// bit i.
 //
-// The returned order is deliberately signal read order, not sorted ascending: Task 5 consumes it
-// as-is, and sorting a Motorola list would destroy the MSB-first order it needs.
+// Intel: LSB first, ascending. Motorola: MSB first, descending within a byte, and bit 0 of a byte
+// is followed by bit 7 of the next byte. The two orders differ, so the list is signal read order:
+// never round-trip through a sorted list, or the Motorola order is lost.
 //
 // This is the single definition of bit occupancy: the validator and the codec both call it.
 // Callers bound the signal first; validate() rejects size 0 and size > 64 before calling, so the

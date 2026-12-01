@@ -39,8 +39,15 @@ add_executable(canlint_validator_tests
 target_link_libraries(canlint_validator_tests PRIVATE canlint_core GTest::gtest_main)
 canlint_enable_warnings(canlint_validator_tests)
 
+add_executable(canlint_bitcodec_tests
+  test_bitcodec.cpp
+)
+target_link_libraries(canlint_bitcodec_tests PRIVATE canlint_core GTest::gtest_main)
+canlint_enable_warnings(canlint_bitcodec_tests)
+
 include(GoogleTest)
 gtest_discover_tests(canlint_tests TEST_PREFIX "args.")
 gtest_discover_tests(canlint_lexer_tests TEST_PREFIX "lexer.")
 gtest_discover_tests(canlint_parser_tests TEST_PREFIX "parser.")
 gtest_discover_tests(canlint_validator_tests TEST_PREFIX "validator.")
+gtest_discover_tests(canlint_bitcodec_tests TEST_PREFIX "bitcodec.")
