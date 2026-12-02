@@ -10,7 +10,9 @@
 #include "cli/args.h"
 #include "dbc/parser.h"
 #include "dbc/validator.h"
+#include "decode/decoder.h"
 #include "diagnostics.h"
+#include "io/logreader.h"
 #include "report/json_report.h"
 
 namespace {
@@ -57,8 +59,48 @@ int run_lint(const CliOptions& opts, bool json_output) {
   return has_error ? 1 : 0;
 }
 
-int run_decode(const CliOptions&) {
-  std::cout << "not implemented\n";
+int run_decode(const CliOptions& opts) {
+  if (opts.log_path.empty()) {
+    std::cerr << "canlint: decode needs a DBC file and a log file\n";
+    return 2;
+  }
+
+  const std::optional<std::string> text = read_file(opts.dbc_path);
+  if (!text.has_value()) {
+    std::cerr << "canlint: cannot read '" << opts.dbc_path << "'\n";
+    return 2;
+  }
+
+  DiagnosticSink parse_diags;
+  const dbc::Database db = dbc::parse_database(*text, parse_diags);
+  bool parse_failed = false;
+  for (const Diagnostic& diag : parse_diags.all()) {
+    if (is_warning(diag.code)) continue;
+    std::cerr << opts.dbc_path << ':' << diag.line << ": error " << diag.code << ' ' << diag.message
+              << "\n";
+    parse_failed = true;
+  }
+  if (parse_failed) return 1;
+
+  std::ifstream log(opts.log_path, std::ios::binary);
+  if (!log) {
+    std::cerr << "canlint: cannot read '" << opts.log_path << "'\n";
+    return 2;
+  }
+  const std::string_view log_path = opts.log_path;
+  const std::unique_ptr<LogReader> reader =
+      log_path.ends_with(".csv") ? open_csv(log) : open_candump(log);
+
+  Decoder decoder(db);
+  Frame frame;
+  uint64_t frames = 0;
+  while (reader->next(frame)) {
+    decoder.decode(frame, std::cout);
+    ++frames;
+  }
+  std::cout.flush();
+  std::cerr << "decoded " << frames << " frames, " << reader->skipped_lines() << " skipped lines, "
+            << decoder.unknown_ids() << " unknown ids\n";
   return 0;
 }
 

@@ -63,6 +63,12 @@ add_executable(canlint_logreader_tests
 target_link_libraries(canlint_logreader_tests PRIVATE canlint_core GTest::gtest_main)
 canlint_enable_warnings(canlint_logreader_tests)
 
+add_executable(canlint_decoder_tests
+  test_decoder.cpp
+)
+target_link_libraries(canlint_decoder_tests PRIVATE canlint_core GTest::gtest_main)
+canlint_enable_warnings(canlint_decoder_tests)
+
 include(GoogleTest)
 gtest_discover_tests(canlint_tests TEST_PREFIX "args.")
 gtest_discover_tests(canlint_lexer_tests TEST_PREFIX "lexer.")
@@ -72,3 +78,4 @@ gtest_discover_tests(canlint_bitcodec_tests TEST_PREFIX "bitcodec.")
 gtest_discover_tests(canlint_physical_tests TEST_PREFIX "physical.")
 gtest_discover_tests(canlint_mux_tests TEST_PREFIX "mux.")
 gtest_discover_tests(canlint_logreader_tests TEST_PREFIX "logreader.")
+gtest_discover_tests(canlint_decoder_tests TEST_PREFIX "decoder.")

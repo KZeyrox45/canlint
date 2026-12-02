@@ -36,6 +36,7 @@ add_library(canlint_core STATIC
   src/dbc/parser.cpp
   src/dbc/physical.cpp
   src/dbc/validator.cpp
+  src/decode/decoder.cpp
   src/diagnostics.cpp
   src/io/candump_reader.cpp
   src/io/csv_reader.cpp
