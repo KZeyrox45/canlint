@@ -63,7 +63,7 @@ canlint: `build\Debug\canlint.exe`
 | vw_mlb.dbc | 200 | 200 | 1 |
 | vw_mqb.dbc | 200 | 200 | 1 |
 | vw_mqbevo.dbc | 0 | 0 | - |
-| vw_pq.dbc | 200 | 200 | 204 |
+| vw_pq.dbc | 200 | 200 | 192 |
 
 ## Disagreements
 
@@ -2113,11 +2113,7 @@ canlint: `build\Debug\canlint.exe`
 - `id=274 sig=Ansteuerdauer__3_2_2_ expected=missing actual=47.509699999999995 delta=n/a`
 - `id=274 sig=Nockenwellendrehzahl__3_2_2_ expected=missing actual=3528 delta=n/a`
 - `id=274 sig=Pumpen_Statuswort__3_2_2_ expected=missing actual=477015 delta=n/a`
-- `id=648 sig=MO2_Mp_Code expected=2 actual=missing delta=n/a`
 - `id=648 sig=MO2_Getr_Code expected=missing actual=39 delta=n/a`
-- `id=648 sig=MO2_max_Mo expected=missing actual=390 delta=n/a`
-- `id=648 sig=MO2_CAN_Vers expected=missing actual=39 delta=n/a`
-- `id=648 sig=MO2_Motor_Code expected=missing actual=39 delta=n/a`
 - `id=976 sig=LH1_Lastinfo expected=missing actual=75 delta=n/a`
 - `id=976 sig=LH1_Fehler_LI expected=missing actual=0 delta=n/a`
 - `id=976 sig=LH1_Sicherheitslamp expected=missing actual=1 delta=n/a`
@@ -2203,11 +2199,7 @@ canlint: `build\Debug\canlint.exe`
 - `id=274 sig=Ansteuerdauer__3_2_2_ expected=missing actual=15.1487 delta=n/a`
 - `id=274 sig=Nockenwellendrehzahl__3_2_2_ expected=missing actual=13992 delta=n/a`
 - `id=274 sig=Pumpen_Statuswort__3_2_2_ expected=missing actual=175924 delta=n/a`
-- `id=648 sig=MO2_Mp_Code expected=0 actual=missing delta=n/a`
-- `id=648 sig=MO2_Getr_Code expected=missing actual=27 delta=n/a`
-- `id=648 sig=MO2_max_Mo expected=missing actual=270 delta=n/a`
 - `id=648 sig=MO2_CAN_Vers expected=missing actual=27 delta=n/a`
-- `id=648 sig=MO2_Motor_Code expected=missing actual=27 delta=n/a`
 - `id=976 sig=LH1_Lastinfo expected=missing actual=48 delta=n/a`
 - `id=976 sig=LH1_Fehler_LI expected=missing actual=0 delta=n/a`
 - `id=976 sig=LH1_Sicherheitslamp expected=missing actual=1 delta=n/a`
@@ -2293,11 +2285,7 @@ canlint: `build\Debug\canlint.exe`
 - `id=274 sig=Ansteuerdauer__3_2_2_ expected=missing actual=49.2919 delta=n/a`
 - `id=274 sig=Nockenwellendrehzahl__3_2_2_ expected=missing actual=5116 delta=n/a`
 - `id=274 sig=Pumpen_Statuswort__3_2_2_ expected=missing actual=403921 delta=n/a`
-- `id=648 sig=MO2_Mp_Code expected=0 actual=missing delta=n/a`
-- `id=648 sig=MO2_Getr_Code expected=missing actual=54 delta=n/a`
-- `id=648 sig=MO2_max_Mo expected=missing actual=540 delta=n/a`
 - `id=648 sig=MO2_CAN_Vers expected=missing actual=54 delta=n/a`
-- `id=648 sig=MO2_Motor_Code expected=missing actual=54 delta=n/a`
 
 ## Skipped (cantools cannot load the DBC)
 
