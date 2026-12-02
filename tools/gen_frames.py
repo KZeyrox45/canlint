@@ -20,6 +20,10 @@ import cantools
 START_TIMESTAMP_US = 1700000000000000
 STEP_US = 10000
 
+# run.py treats this exit code as "cantools cannot load the DBC". No other path returns it, so a
+# generator failure can never be mistaken for a skip.
+EXIT_LOAD_FAILED = 3
+
 # The opendbc corpus contains DBCs with overlapping signals and out-of-range values that cantools
 # rejects in strict mode. Non-strict loading keeps those files comparable; decoding still applies
 # the same checks and raises DecodeError where it must.
@@ -45,7 +49,7 @@ def main() -> int:
         database = cantools.database.load_file(args.dbc, **LOAD_KWARGS)
     except Exception as exc:  # cantools raises several unrelated parse errors
         print(f"gen_frames: cannot load {args.dbc}: {exc}", file=sys.stderr)
-        return 1
+        return EXIT_LOAD_FAILED
 
     messages = [message for message in database.messages if 0 < message.length <= 64]
     skipped = len(database.messages) - len(messages)

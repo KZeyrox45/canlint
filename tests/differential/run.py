@@ -3,8 +3,8 @@
 
 For every *.dbc directly under --corpus: generate frames, decode them with cantools and with
 canlint, then compare the two JSONL streams. One table row per file; a markdown summary is
-written to --report. Exit 1 when any file disagrees or canlint fails. A DBC cantools cannot load
-is reported as skipped, not as a mismatch.
+written to --report. Exit 1 when any file disagrees, canlint fails, or no file could be compared.
+A DBC cantools cannot load is reported as skipped, not as a mismatch.
 """
 
 import argparse
@@ -18,6 +18,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOOLS = REPO_ROOT / "tools"
 SUMMARY = re.compile(r"compared (\d+) frames, (\d+) mismatches")
+
+# gen_frames.py returns this only when cantools cannot load the DBC.
+EXIT_LOAD_FAILED = 3
 
 
 def parse_args() -> argparse.Namespace:
@@ -111,7 +114,7 @@ def main() -> int:
             )
             if generated.returncode != 0:
                 message = last_error("gen_frames.py", generated)
-                if "cannot load" in message:
+                if generated.returncode == EXIT_LOAD_FAILED:
                     skipped.append(f"{dbc.name}: {message}")
                     rows.append({"name": dbc.name, "frames": 0, "compared": 0,
                                  "mismatches": 0, "status": "skipped"})
@@ -223,6 +226,9 @@ def main() -> int:
         f"run: {len(dbcs)} file(s), {mismatched} mismatch line(s); report: {report}",
         file=sys.stderr,
     )
+    if not any(row["status"] == "ok" for row in rows):
+        print("run: nothing was compared: no DBC produced a decoded frame", file=sys.stderr)
+        return 1
     return 1 if errors or mismatched else 0
 
 
