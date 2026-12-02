@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -7,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "bench/bench.h"
 #include "cli/args.h"
 #include "dbc/parser.h"
 #include "dbc/validator.h"
@@ -112,8 +114,30 @@ int run_decode(const CliOptions& opts) {
   return 0;
 }
 
-int run_bench(const CliOptions&) {
-  std::cout << "not implemented\n";
+int run_bench_command(const CliOptions& opts) {
+  const std::optional<std::string> text = read_file(opts.dbc_path);
+  if (!text.has_value()) {
+    std::cerr << "canlint: cannot read '" << opts.dbc_path << "'\n";
+    return 2;
+  }
+
+  DiagnosticSink parse_diags;
+  const dbc::Database db = dbc::parse_database(*text, parse_diags);
+  if (!dbc::has_messages(db)) {
+    std::cerr << "error: no messages in " << opts.dbc_path << "\n";
+    return 1;
+  }
+
+  const BenchResult result = run_bench(db, opts.frames);
+  const double seconds = result.frames_per_second > 0.0
+                             ? static_cast<double>(result.frames) / result.frames_per_second
+                             : 0.0;
+  char line[160];
+  std::snprintf(line, sizeof line,
+                "frames=%llu seconds=%.3f frames_per_second=%.1f peak_rss_kb=%llu",
+                static_cast<unsigned long long>(result.frames), seconds, result.frames_per_second,
+                static_cast<unsigned long long>(result.peak_rss_kb));
+  std::cout << line << '\n';
   return 0;
 }
 
@@ -146,7 +170,7 @@ int main(int argc, char** argv) {
     return run_decode(*opts);
   }
   if (opts->command == "bench") {
-    return run_bench(*opts);
+    return run_bench_command(*opts);
   }
   return 2;
 }

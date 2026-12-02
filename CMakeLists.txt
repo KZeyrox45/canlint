@@ -28,6 +28,7 @@ endfunction()
 
 # Everything except src/main.cpp; later tasks add the dbc/ and codec/ sources here.
 add_library(canlint_core STATIC
+  src/bench/bench.cpp
   src/cli/args.cpp
   src/dbc/bitcodec.cpp
   src/dbc/bits.cpp
@@ -44,6 +45,10 @@ add_library(canlint_core STATIC
 )
 target_include_directories(canlint_core PUBLIC src)
 canlint_enable_warnings(canlint_core)
+if(WIN32)
+  # PeakWorkingSetSize lives in psapi; a static library propagates the link requirement.
+  target_link_libraries(canlint_core PRIVATE psapi)
+endif()
 
 add_executable(canlint src/main.cpp)
 target_link_libraries(canlint PRIVATE canlint_core)
