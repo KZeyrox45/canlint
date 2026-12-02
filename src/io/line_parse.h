@@ -6,6 +6,8 @@
 #include <limits>
 #include <string_view>
 
+#include "frame.h"
+
 // Shared by the two log readers. Not part of logreader.h: the public interface stays the pinned
 // one, while both formats validate hex/decimal fields through this single definition.
 namespace logreader_detail {
@@ -21,6 +23,13 @@ struct ParsedFrame {
   std::size_t size = 0;
   std::array<uint8_t, kMaxPayload> data{};
 };
+
+// Copies a validated line into the caller's frame, replacing any previous payload.
+inline void apply(const ParsedFrame& parsed, Frame& frame) {
+  frame.timestamp_us = parsed.timestamp_us;
+  frame.id = parsed.id;
+  frame.data.assign(parsed.data.begin(), parsed.data.begin() + parsed.size);
+}
 
 // Value of one hex digit, or -1 when the character is not a hex digit.
 inline int hex_digit(char c) {

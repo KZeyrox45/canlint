@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <cstdint>
 #include <istream>
 #include <limits>
@@ -73,10 +72,7 @@ class CandumpReader final : public LogReader {
         ++skipped_;
         continue;
       }
-      frame.timestamp_us = parsed->timestamp_us;
-      frame.id = parsed->id;
-      frame.data.resize(parsed->size);
-      std::copy_n(parsed->data.begin(), parsed->size, frame.data.begin());
+      logreader_detail::apply(*parsed, frame);
       return true;
     }
     return false;
