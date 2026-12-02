@@ -8,6 +8,13 @@ CMakeUserPresets.json
 # Test data
 corpus/
 
+# Differential tooling (Python is never needed to build or run canlint)
+.venv-tools/
+__pycache__/
+*.pyc
+report/*
+!report/disagreements.md
+
 # Controller scratch directory
 .superpowers/
 

@@ -1,0 +1,44 @@
+name: Differential
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Weekly: the corpus moves, so re-check agreement even without a push.
+    - cron: "0 4 * * 1"
+
+jobs:
+  cantools:
+    name: cantools oracle
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Only the standalone DBCs are used; generator/ fragments are excluded by the sparse path.
+      - name: Clone opendbc DBC corpus
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/commaai/opendbc.git corpus/opendbc
+          git -C corpus/opendbc sparse-checkout set opendbc/dbc
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Debug -DCANLINT_WERROR=ON
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install cantools
+        run: pip install "cantools>=39,<40"
+
+      - name: Run differential harness
+        run: python tests/differential/run.py --corpus corpus/opendbc/opendbc/dbc --frames 200
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: differential-report
+          path: report/disagreements.md
