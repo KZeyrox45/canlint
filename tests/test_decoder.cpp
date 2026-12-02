@@ -149,3 +149,13 @@ TEST(Decoder, FormatsDoublesPrecisely) {
   EXPECT_EQ(decode_one(db, frame), R"({"t":0,"id":1,"msg":"M","sig":{"X":0.30000000000000004}})"
                                    "\n");
 }
+
+// The CLI rejects a database with no BO_ lines; this is the predicate it uses.
+TEST(Decoder, DatabaseWithoutMessagesIsUnusable) {
+  EXPECT_FALSE(dbc::has_messages(dbc::Database{}));
+
+  dbc::Message msg;
+  msg.id = 1;
+  msg.name = "M";
+  EXPECT_TRUE(dbc::has_messages(make_database(msg)));
+}

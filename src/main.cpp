@@ -32,6 +32,10 @@ int run_lint(const CliOptions& opts, bool json_output) {
 
   DiagnosticSink parse_diags;
   const dbc::Database db = dbc::parse_database(*text, parse_diags);
+  if (!dbc::has_messages(db)) {
+    std::cerr << "error: no messages in " << opts.dbc_path << "\n";
+    return 1;
+  }
   DiagnosticSink rule_diags;
   validate(db, rule_diags);
 
@@ -81,6 +85,10 @@ int run_decode(const CliOptions& opts) {
     parse_failed = true;
   }
   if (parse_failed) return 1;
+  if (!dbc::has_messages(db)) {
+    std::cerr << "error: no messages in " << opts.dbc_path << "\n";
+    return 1;
+  }
 
   std::ifstream log(opts.log_path, std::ios::binary);
   if (!log) {

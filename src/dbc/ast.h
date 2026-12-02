@@ -54,4 +54,8 @@ struct Database {
   std::map<std::string, std::vector<std::pair<int64_t, std::string>>> value_tables;
 };
 
+// A DBC without a single BO_ cannot describe a bus. Every command treats that as a parse failure
+// instead of silently doing nothing.
+inline bool has_messages(const Database& db) { return !db.messages.empty(); }
+
 }  // namespace dbc
