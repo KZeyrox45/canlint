@@ -9,6 +9,7 @@
 #include <sys/resource.h>
 #endif
 
+#include <cassert>
 #include <chrono>
 #include <ostream>
 #include <streambuf>
@@ -22,6 +23,8 @@ namespace {
 // Swallows the decoder's JSON so the timed region is decode plus formatting, not terminal IO.
 class CountingBuf : public std::streambuf {
  public:
+  // shortcut: the count is only visible through this accessor and BenchResult is pinned with no
+  // byte-count field; add one (or a debug hook) if the number ever has to be reported.
   uint64_t bytes() const { return bytes_; }
 
  protected:
@@ -94,6 +97,8 @@ BenchResult run_bench(const dbc::Database& db, uint64_t frames) {
   }
   const double elapsed =
       std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  // A sink that swallowed every write would make the rate above meaningless, not fast.
+  assert(sink_buf.bytes() > 0);
 
   result.frames = frames;
   result.peak_rss_kb = peak_rss_kb();
