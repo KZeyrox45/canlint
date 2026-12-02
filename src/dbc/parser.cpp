@@ -199,7 +199,9 @@ class Parser {
       return false;
     }
 
-    if (is_word(cur_, "M")) {
+    // Producers disagree on the marker's case; a bare `m` means the same as `M`. `m<number>`
+    // stays the multiplexed-value path below.
+    if (is_word(cur_, "M") || is_word(cur_, "m")) {
       signal.is_multiplexor = true;
       advance();
     } else if (is_mux_value(cur_)) {

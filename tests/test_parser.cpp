@@ -51,6 +51,23 @@ TEST(Parser, ParsesMultiplexorAndMuxedValue) {
   EXPECT_TRUE(db.messages[0].signals[2].is_signed);
 }
 
+// Some producers write the bare lowercase marker `m` instead of `M`.
+TEST(Parser, AcceptsLowercaseBareMultiplexorMarker) {
+  const std::string src =
+      "BO_ 100 Muxed: 8 ECU\n"
+      " SG_ Mode m : 0|8@1+ (1,0) [0|255] \"\" ECU\n"
+      " SG_ Speed m2 : 8|16@1+ (1,0) [0|65535] \"\" ECU\n";
+  DiagnosticSink d;
+  auto db = parse_database(src, d);
+  EXPECT_FALSE(d.has_code("DBC0100"));
+  ASSERT_EQ(db.messages.size(), 1u);
+  ASSERT_EQ(db.messages[0].signals.size(), 2u);
+  EXPECT_TRUE(db.messages[0].signals[0].is_multiplexor);
+  EXPECT_EQ(db.messages[0].signals[0].mux_value, -1);
+  EXPECT_FALSE(db.messages[0].signals[1].is_multiplexor);
+  EXPECT_EQ(db.messages[0].signals[1].mux_value, 2);
+}
+
 // An overflowing literal must be a malformed number, not an infinite factor.
 TEST(Parser, RejectsNonFiniteNumber) {
   const std::string src =
