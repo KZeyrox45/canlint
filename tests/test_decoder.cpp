@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -9,6 +10,7 @@
 #include "dbc/ast.h"
 #include "decode/decoder.h"
 #include "frame.h"
+#include "io/logreader.h"
 
 namespace {
 
@@ -147,6 +149,42 @@ TEST(Decoder, FormatsDoublesPrecisely) {
   frame.data = {0x03};  // 3 * 0.1 is not the double nearest 0.3
 
   EXPECT_EQ(decode_one(db, frame), R"({"t":0,"id":1,"msg":"M","sig":{"X":0.30000000000000004}})"
+                                   "\n");
+}
+
+// A real candump line logs the 29-bit id with no extended flag, while the DBC stores the flag in
+// bit 31 of BO_. The lookup must mask both sides and leave the logged id in the JSON.
+TEST(Decoder, Matches29BitCandumpIdAgainstFlaggedDbcId) {
+  dbc::Message msg;
+  msg.id = 0x8047A000;
+  msg.name = "Ext";
+  msg.signals = {make_signal("X", 0, 8)};
+  const dbc::Database db = make_database(msg);
+
+  std::istringstream log("(1.0) can0 47A000#07\n");
+  const std::unique_ptr<LogReader> reader = open_candump(log);
+  Frame frame;
+  ASSERT_TRUE(reader->next(frame));
+  EXPECT_EQ(frame.id, 0x47A000u);
+
+  EXPECT_EQ(decode_one(db, frame), R"({"t":1000000,"id":4694016,"msg":"Ext","sig":{"X":7}})"
+                                   "\n");
+}
+
+// A log that does carry the flag (the format gen_frames.py writes) must match the same message.
+TEST(Decoder, FlaggedLogIdMatchesFlaggedDbcId) {
+  dbc::Message msg;
+  msg.id = 0x8047A000;
+  msg.name = "Ext";
+  msg.signals = {make_signal("X", 0, 8)};
+  const dbc::Database db = make_database(msg);
+
+  Frame frame;
+  frame.id = 0x8047A000;
+  frame.data = {0x07};
+
+  // 0x8047A000 = 2152177664: the logged id is unchanged by masking.
+  EXPECT_EQ(decode_one(db, frame), R"({"t":0,"id":2152177664,"msg":"Ext","sig":{"X":7}})"
                                    "\n");
 }
 

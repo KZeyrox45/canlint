@@ -1,6 +1,7 @@
 #include "decode/decoder.h"
 
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <locale>
 #include <optional>
@@ -42,14 +43,23 @@ void write_number(std::ostream& out, double value) {
 
 }  // namespace
 
+namespace {
+
+// The DBC stores the extended-frame flag in bit 31 of BO_ ids, while a candump line logs only the
+// 29-bit id. Matching on the 29-bit value lets a real log find a flagged message.
+constexpr uint32_t kIdMask = 0x7FFFFFFFu;
+
+}  // namespace
+
 Decoder::Decoder(const dbc::Database& db) {
   by_id_.reserve(db.messages.size());
   // A duplicated id is a validator error; until then the first definition wins.
-  for (const dbc::Message& message : db.messages) by_id_.try_emplace(message.id, &message);
+  for (const dbc::Message& message : db.messages)
+    by_id_.try_emplace(message.id & kIdMask, &message);
 }
 
 void Decoder::decode(const Frame& frame, std::ostream& out) {
-  const auto message = by_id_.find(frame.id);
+  const auto message = by_id_.find(frame.id & kIdMask);
   if (message == by_id_.end()) {
     ++unknown_ids_;
     return;
