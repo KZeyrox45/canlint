@@ -131,6 +131,29 @@ TEST(Parser, SigValtypeSetsKnownSignal) {
   EXPECT_EQ(db.messages[0].signals[0].valtype, 1);
 }
 
+// The NS_ block lists supported section names as bare words. Each one is not a section of its own,
+// so they must not each become a DBC0100; only the block itself is reported.
+TEST(Parser, SkipsNsBlockWithoutParsingItsEntries) {
+  const std::string src =
+      "NS_ :\n"
+      "    NS_DESC_\n"
+      "    VAL_\n"
+      "    SIG_VALTYPE_\n"
+      "BS_:\n"
+      "BU_: ECU\n"
+      "BO_ 100 A: 8 ECU\n"
+      " SG_ X : 0|8@1+ (1,0) [0|0] \"\" ECU\n";
+  DiagnosticSink d;
+  auto db = parse_database(src, d);
+  ASSERT_EQ(db.messages.size(), 1u);
+  std::size_t ns_warnings = 0;
+  for (const auto& diag : d.all()) {
+    if (diag.message.find("'NS_'") != std::string::npos) ++ns_warnings;
+  }
+  EXPECT_EQ(ns_warnings, 1u);
+  EXPECT_FALSE(d.has_code("DBC0101"));
+}
+
 // The brief requires the diagnostic to carry the line of the token that triggered it.
 TEST(Parser, DiagnosticCarriesTriggeringLine) {
   DiagnosticSink d;

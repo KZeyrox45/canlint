@@ -71,6 +71,9 @@ class Parser {
         parse_message(db);
       } else if (is_word(cur_, "VERSION")) {
         parse_version(db);
+      } else if (is_word(cur_, "NS_")) {
+        warn(kSkipped, "skipping unsupported section 'NS_'", cur_.line);
+        skip_ns_block();
       } else if (is_word(cur_, "SIG_VALTYPE_")) {
         parse_sig_valtype(db);
       } else if (is_word(cur_, "VAL_")) {
@@ -96,6 +99,24 @@ class Parser {
   }
 
   void skip_line() { skip_rest_of_line(cur_.line); }
+
+  // The NS_ block lists every keyword the producer supports, one per line and indented. Skipping
+  // it line by line would turn each listed VAL_/SIG_VALTYPE_ into a bogus DBC0100, so consume the
+  // whole block: it ends at a blank line or at the next top-level section. The lexer has no
+  // column, so BS_/BU_/BO_ are the column-0 starts used as the marker.
+  void skip_ns_block() {
+    int last_line = cur_.line;
+    advance();  // NS_
+    while (cur_.kind != TokKind::End) {
+      if (cur_.line > last_line + 1) return;
+      if (cur_.line != last_line &&
+          (is_word(cur_, "BS_") || is_word(cur_, "BU_") || is_word(cur_, "BO_"))) {
+        return;
+      }
+      last_line = cur_.line;
+      advance();
+    }
+  }
 
   // Recovery for a line whose shape does not match the grammar. DBC0100 covers every skipped
   // line because the parser has no second structural code to spend.
