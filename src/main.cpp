@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -25,6 +26,28 @@ std::optional<std::string> read_file(const std::string& path) {
   return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
+// decode and bench stay at exit 0 so the differential harness can read their output; rule
+// diagnostics still go to stderr in the same text format lint uses.
+void report_rule_diagnostics(const std::string& path, const dbc::Database& db) {
+  DiagnosticSink diags;
+  validate(db, diags);
+  for (const Diagnostic& diag : diags.all()) {
+    std::cerr << path << ':' << diag.line << ": " << (is_warning(diag.code) ? "warning" : "error")
+              << ' ' << diag.code << ' ' << diag.message << "\n";
+  }
+}
+
+// The suffix check is case-insensitive so a log named LOG.CSV is still read as CSV.
+bool has_csv_suffix(std::string_view path) {
+  constexpr std::string_view suffix = ".csv";
+  if (path.size() < suffix.size()) return false;
+  const std::string_view tail = path.substr(path.size() - suffix.size());
+  for (std::size_t i = 0; i < suffix.size(); ++i) {
+    if (std::tolower(static_cast<unsigned char>(tail[i])) != suffix[i]) return false;
+  }
+  return true;
+}
+
 int run_lint(const CliOptions& opts, bool json_output) {
   const std::optional<std::string> text = read_file(opts.dbc_path);
   if (!text.has_value()) {
@@ -34,9 +57,9 @@ int run_lint(const CliOptions& opts, bool json_output) {
 
   DiagnosticSink parse_diags;
   const dbc::Database db = dbc::parse_database(*text, parse_diags);
-  if (!dbc::has_messages(db)) {
+  const bool has_messages = dbc::has_messages(db);
+  if (!has_messages) {
     std::cerr << "error: no messages in " << opts.dbc_path << "\n";
-    return 1;
   }
   DiagnosticSink rule_diags;
   validate(db, rule_diags);
@@ -58,7 +81,7 @@ int run_lint(const CliOptions& opts, bool json_output) {
     }
   }
 
-  bool has_error = false;
+  bool has_error = !has_messages;
   for (const Diagnostic& diag : diags) {
     if (!is_warning(diag.code)) has_error = true;
   }
@@ -79,18 +102,11 @@ int run_decode(const CliOptions& opts) {
 
   DiagnosticSink parse_diags;
   const dbc::Database db = dbc::parse_database(*text, parse_diags);
-  bool parse_failed = false;
-  for (const Diagnostic& diag : parse_diags.all()) {
-    if (is_warning(diag.code)) continue;
-    std::cerr << opts.dbc_path << ':' << diag.line << ": error " << diag.code << ' ' << diag.message
-              << "\n";
-    parse_failed = true;
-  }
-  if (parse_failed) return 1;
   if (!dbc::has_messages(db)) {
     std::cerr << "error: no messages in " << opts.dbc_path << "\n";
     return 1;
   }
+  report_rule_diagnostics(opts.dbc_path, db);
 
   std::ifstream log(opts.log_path, std::ios::binary);
   if (!log) {
@@ -99,7 +115,7 @@ int run_decode(const CliOptions& opts) {
   }
   const std::string_view log_path = opts.log_path;
   const std::unique_ptr<LogReader> reader =
-      log_path.ends_with(".csv") ? open_csv(log) : open_candump(log);
+      has_csv_suffix(log_path) ? open_csv(log) : open_candump(log);
 
   Decoder decoder(db);
   Frame frame;
@@ -127,6 +143,7 @@ int run_bench_command(const CliOptions& opts) {
     std::cerr << "error: no messages in " << opts.dbc_path << "\n";
     return 1;
   }
+  report_rule_diagnostics(opts.dbc_path, db);
 
   const BenchResult result = run_bench(db, opts.frames);
   const double seconds = result.frames_per_second > 0.0
@@ -169,8 +186,5 @@ int main(int argc, char** argv) {
   if (opts->command == "decode") {
     return run_decode(*opts);
   }
-  if (opts->command == "bench") {
-    return run_bench_command(*opts);
-  }
-  return 2;
+  return run_bench_command(*opts);
 }

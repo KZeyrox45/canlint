@@ -38,8 +38,13 @@ std::optional<CliOptions> parse_args(int argc, char** argv) {
     }
     return opts;
   }
+  if (opts.command == "lint") {
+    if (argc > 4) return std::nullopt;
+    return opts;
+  }
   if (argc > 3) {
     opts.log_path = argv[3];
+    if (argc > 4) return std::nullopt;
   }
   return opts;
 }
@@ -53,5 +58,6 @@ void print_usage(std::ostream& out) {
       << "  bench   measure streaming decode throughput\n"
       << "\n"
       << "lint also accepts --json to print the report as JSON.\n"
-      << "bench also accepts --frames N (default 1000000).\n";
+      << "bench also accepts --frames N (default 1000000).\n"
+      << "decode and bench print rule diagnostics to stderr but still exit 0.\n";
 }
