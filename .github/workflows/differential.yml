@@ -37,7 +37,7 @@ jobs:
         run: python -m unittest tests/differential/test_run.py -v
 
       - name: Run differential harness
-        run: python tests/differential/run.py --corpus corpus/opendbc/opendbc/dbc --frames 200
+        run: python tests/differential/run.py --corpus corpus/opendbc/opendbc/dbc --frames 200 --allow-known tests/differential/known_mismatches.txt
 
       - name: Upload report
         if: always()

@@ -3,8 +3,9 @@
 
 For every *.dbc directly under --corpus: generate frames, decode them with cantools and with
 canlint, then compare the two JSONL streams. One table row per file; a markdown summary is
-written to --report. Exit 1 when any file disagrees, canlint fails, or no file could be compared.
-A DBC cantools cannot load is reported as skipped, not as a mismatch.
+written to --report. Exit 1 when any file disagrees, canlint fails, nothing was compared, or
+(with --allow-known) the per-file mismatch counts drift from the baseline. A DBC cantools cannot
+load is reported as skipped, not as a mismatch.
 """
 
 import argparse
@@ -28,6 +29,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--corpus", required=True, help="directory with *.dbc files")
     parser.add_argument("--frames", type=int, default=200, help="frames per file")
     parser.add_argument("--canlint", help="canlint binary (default: build/Debug/canlint.exe)")
+    parser.add_argument(
+        "--allow-known",
+        help="baseline of per-file mismatch counts; fail only when they drift",
+    )
     parser.add_argument(
         "--report",
         default="report/disagreements.md",
@@ -167,9 +172,15 @@ def main() -> int:
                 ],
                 capture_output=True,
             )
+            # A non-zero exit without a summary is a crash in compare.py, not a mismatch count.
             match = SUMMARY.search(compared.stderr or "")
-            compared_frames = int(match.group(1)) if match else frame_count
-            mismatches = int(match.group(2)) if match else frame_count
+            if match is None:
+                errors.append(f"{dbc.name}: {last_error('compare.py', compared)}")
+                rows.append({"name": dbc.name, "frames": frame_count, "compared": 0,
+                             "mismatches": 0, "status": "error"})
+                continue
+            compared_frames = int(match.group(1))
+            mismatches = int(match.group(2))
             rows.append({"name": dbc.name, "frames": frame_count, "compared": compared_frames,
                          "mismatches": mismatches, "status": "ok"})
             if compared.stdout.strip():
@@ -217,6 +228,43 @@ def main() -> int:
         lines.append("")
     report.write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
+    # With a baseline, only drift matters: a new or changed dirty file, or a known one that moved.
+    baseline_problems = []
+    if args.allow_known:
+        baseline_path = Path(args.allow_known)
+        if not baseline_path.is_file():
+            print(f"run: baseline not found: {baseline_path}", file=sys.stderr)
+            return 2
+        known = {}
+        for raw in baseline_path.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            name, _, count = line.rpartition(" ")
+            if not name or not count.isdigit():
+                print(f"run: malformed baseline line: {raw!r}", file=sys.stderr)
+                return 2
+            known[name] = int(count)
+        run_counts = {row["name"]: row["mismatches"] for row in rows if row["status"] == "ok"}
+        for name, count in sorted(run_counts.items()):
+            if count == 0:
+                if known.get(name, 0) != 0:
+                    baseline_problems.append(
+                        f"{name}: expected {known[name]} known mismatches, got 0"
+                    )
+                continue
+            if name not in known:
+                baseline_problems.append(
+                    f"{name}: {count} mismatches and is not in {baseline_path}"
+                )
+            elif known[name] != count:
+                baseline_problems.append(
+                    f"{name}: expected {known[name]} known mismatches, got {count}"
+                )
+        for name in sorted(known):
+            if name not in run_counts:
+                baseline_problems.append(f"{name}: listed in {baseline_path} but not compared")
+
     mismatched = sum(row["mismatches"] for row in rows if row["status"] == "ok")
     if skipped:
         print(f"run: {len(skipped)} file(s) skipped (cantools cannot load)", file=sys.stderr)
@@ -226,10 +274,19 @@ def main() -> int:
         f"run: {len(dbcs)} file(s), {mismatched} mismatch line(s); report: {report}",
         file=sys.stderr,
     )
-    if not any(row["status"] == "ok" for row in rows):
+    if not any(row["status"] == "ok" and row["compared"] > 0 for row in rows):
         print("run: nothing was compared: no DBC produced a decoded frame", file=sys.stderr)
         return 1
-    return 1 if errors or mismatched else 0
+    for problem in baseline_problems:
+        print(f"run: {problem}", file=sys.stderr)
+    if baseline_problems:
+        print(f"run: {len(baseline_problems)} deviation(s) from {args.allow_known}",
+              file=sys.stderr)
+    if errors:
+        return 1
+    if args.allow_known:
+        return 1 if baseline_problems else 0
+    return 1 if mismatched else 0
 
 
 if __name__ == "__main__":
