@@ -1,8 +1,19 @@
 # Differential test report
 
-Corpus: `corpus\opendbc\opendbc\dbc`
+Generated 2026-12-02 at commit `69f64dc`.
+Corpus: `corpus/opendbc/opendbc/dbc` (58 standalone DBC files from commaai/opendbc).
 Frames per file: 200
-canlint: `build\Debug\canlint.exe`
+canlint: `build/Debug/canlint.exe` (MSVC Debug)
+
+Result: 36 files decode identically, 14 disagree on at least one frame, 8 cannot be loaded by
+cantools. 2,178 mismatch lines, all `expected=missing`; no line reports a numeric delta.
+
+208 frames raised `DecodeError` in cantools: 182 "unpacking failed" (overlapping signals, or signal
+bits past the end of the payload) and 26 "expected multiplexer id …" (a selector outside the declared
+branches). canlint decoded those frames under its own rules, reporting overlap as `DBC0001` and bits
+past the payload as `DBC0002`, which accounts for 2,175 of the lines. The other 3 lines are in
+`vw_pq.dbc`: signals that cantools leaves out of a frame it did decode, each listed under an
+`SG_MUL_VAL_` extended-multiplexing range — a section canlint skips.
 
 | file | frames | compared | mismatches |
 | --- | --- | --- | --- |

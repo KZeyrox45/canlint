@@ -1,0 +1,14 @@
+VERSION ""
+
+BO_ 100 EVIL: 8 XXX
+ SG_ HUGE : 0|8@1+ (1e999,0) [0|0] "" XXX
+
+BO_ 101 EVIL_LONG: 64 XXX
+ SG_ BIT : 4000000000|8@1+ (1,0) [0|0] "" XXX
+
+BO_ 102 DUP: 8 XXX
+ SG_ A : 0|8@1+ (1,0) [0|0] "" XXX
+ SG_ A : 8|8@1+ (1,0) [0|0] "" XXX
+
+BO_ 103 EMPTY: 8 XXX
+ SG_ Z : 0|0@1+ (1,0) [0|0] "" XXX
