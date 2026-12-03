@@ -76,6 +76,28 @@ TEST(BitCodec, MotorolaWrapsAtTheEndOfAByte) {
   EXPECT_EQ(dbc::extract_raw(s, p), 0x123u);
 }
 
+// Motorola's walk is not monotonic: the first byte wraps to 15, which is outside a one-byte
+// payload even though the last bit (0) is inside it.
+TEST(BitCodec, RejectsMotorolaSignalPastPayload) {
+  dbc::Signal s = make_signal(3, 12, false);
+  std::vector<uint8_t> p{0xFF};
+  EXPECT_EQ(dbc::extract_raw(s, p), std::nullopt);
+}
+
+// A full 64-bit Motorola signal reads MSB first from the first byte.
+TEST(BitCodec, MotorolaSixtyFourBits) {
+  dbc::Signal s = make_signal(7, 64, false);
+  std::vector<uint8_t> p{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
+  EXPECT_EQ(dbc::extract_raw(s, p), 0x0102030405060708ull);
+}
+
+// The final bit of the payload is still readable; the bound is inclusive.
+TEST(BitCodec, AcceptsExactlyTheLastBit) {
+  dbc::Signal s = make_signal(15, 1, true);
+  std::vector<uint8_t> p{0x00, 0x80};
+  EXPECT_EQ(dbc::extract_raw(s, p), 1u);
+}
+
 TEST(BitCodec, RejectsPayloadShorterThanSignal) {
   dbc::Signal s = make_signal(0, 16, true);
   std::vector<uint8_t> p{0x12};

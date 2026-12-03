@@ -24,7 +24,7 @@ constexpr const char* kZeroFactor = "DBC0007";
 constexpr const char* kUnknownValueTable = "DBC0008";
 constexpr const char* kMessageTooLong = "DBC0009";
 constexpr const char* kZeroSize = "DBC0010";
-constexpr const char* kDuplicateMuxValue = "DBC0011";
+constexpr const char* kUnreachableMuxValue = "DBC0011";
 constexpr const char* kNarrowValtype = "DBC0012";
 
 // A CAN FD payload is at most 64 bytes, so 512 bits cover every frame the rules accept.
@@ -42,9 +42,15 @@ void validate_signals(const dbc::Message& message, DiagnosticSink& sink) {
   std::bitset<kOccupancyBits> untagged_bits;
   std::array<std::vector<int>, kOccupancyBits> muxed_bits;
   std::unordered_set<std::string> names;
-  std::unordered_set<int> mux_values;
   bool has_multiplexor = false;
   bool has_muxed = false;
+  const dbc::Signal* multiplexor = nullptr;
+  for (const dbc::Signal& signal : message.signals) {
+    if (signal.is_multiplexor) {
+      multiplexor = &signal;
+      break;
+    }
+  }
 
   for (const dbc::Signal& signal : message.signals) {
     if (!names.insert(signal.name).second) {
@@ -54,9 +60,17 @@ void validate_signals(const dbc::Message& message, DiagnosticSink& sink) {
     if (signal.is_multiplexor) has_multiplexor = true;
     if (signal.mux_value >= 0) {
       has_muxed = true;
-      if (!mux_values.insert(signal.mux_value).second) {
-        signal_diagnostic(sink, kDuplicateMuxValue, message, signal,
-                          "reuses mux value " + std::to_string(signal.mux_value));
+      // A mux value is a branch selector, so many signals may share it. Only a value the
+      // multiplexor cannot carry is a defect. Without a multiplexor, DBC0005 already warns.
+      if (multiplexor != nullptr && multiplexor->size > 0 && multiplexor->size <= 32) {
+        const uint64_t width = multiplexor->size;
+        const uint64_t value = static_cast<uint64_t>(signal.mux_value);
+        if (value >= (uint64_t{1} << width)) {
+          signal_diagnostic(sink, kUnreachableMuxValue, message, signal,
+                            "has mux value " + std::to_string(signal.mux_value) +
+                                " but the multiplexor '" + multiplexor->name + "' is only " +
+                                std::to_string(width) + " bit(s) wide");
+        }
       }
     }
     if (signal.factor == 0.0) {
@@ -93,7 +107,7 @@ void validate_signals(const dbc::Message& message, DiagnosticSink& sink) {
 
     bool overlaps = false;
     bool beyond = false;
-    for (const int bit : occupied_bits(signal)) {
+    for (const int64_t bit : occupied_bits(signal)) {
       const uint64_t index = static_cast<uint64_t>(bit);
       if (index >= payload_bits) {
         beyond = true;

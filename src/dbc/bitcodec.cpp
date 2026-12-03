@@ -1,5 +1,6 @@
 #include "dbc/bitcodec.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -19,12 +20,12 @@ uint64_t bit_at(std::span<const uint8_t> payload, std::size_t bit) {
 std::optional<uint64_t> extract_raw(const Signal& sig, std::span<const uint8_t> payload) {
   if (sig.size == 0 || sig.size > 64) return std::nullopt;
 
-  const std::vector<int> bits = occupied_bits(sig);
-  // Both traversals are monotonic, so the first and last bit bound all the others: no bit can
-  // leave the payload without one of these two leaving it.
+  const std::vector<int64_t> bits = occupied_bits(sig);
+  // The codec reads bits in signal order, which is not monotonic for Motorola, so bound the
+  // payload check with the real minimum and maximum instead of the first and last entries.
   const std::size_t total_bits = payload.size() * 8;
-  if (static_cast<std::size_t>(bits.front()) >= total_bits ||
-      static_cast<std::size_t>(bits.back()) >= total_bits) {
+  const auto [low, high] = std::minmax_element(bits.begin(), bits.end());
+  if (*low < 0 || static_cast<std::size_t>(*high) >= total_bits) {
     return std::nullopt;
   }
 
@@ -35,7 +36,9 @@ std::optional<uint64_t> extract_raw(const Signal& sig, std::span<const uint8_t> 
     }
   } else {
     // First bit read is the MSB, so each new bit shifts the accumulator left.
-    for (int bit : bits) value = (value << 1) | bit_at(payload, static_cast<std::size_t>(bit));
+    for (const int64_t bit : bits) {
+      value = (value << 1) | bit_at(payload, static_cast<std::size_t>(bit));
+    }
   }
   return value;
 }

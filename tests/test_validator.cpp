@@ -32,17 +32,31 @@ TEST(Bits, IntelStartsAtLeastSignificantBit) {
   s.start_bit = 8;
   s.size = 4;
   s.little_endian = true;
-  EXPECT_EQ(occupied_bits(s), (std::vector<int>{8, 9, 10, 11}));
+  EXPECT_EQ(occupied_bits(s), (std::vector<int64_t>{8, 9, 10, 11}));
 }
 
-// Motorola walks down from the start bit and wraps from bit 0 of a byte to bit 7 of the
-// previous one; the codec reads the result front to back.
+// Motorola walks down from the start bit and wraps from bit 0 of a byte to bit 7 of the next
+// one; the codec reads the result front to back.
 TEST(Bits, MotorolaWalksDownAndWrapsBytes) {
   dbc::Signal s;
   s.start_bit = 3;
   s.size = 8;
   s.little_endian = false;
-  EXPECT_EQ(occupied_bits(s), (std::vector<int>{3, 2, 1, 0, 15, 14, 13, 12}));
+  EXPECT_EQ(occupied_bits(s), (std::vector<int64_t>{3, 2, 1, 0, 15, 14, 13, 12}));
+}
+
+// A start_bit above INT_MAX used to narrow to a negative int and then overflow on the walk.
+TEST(Bits, HostileStartBitStaysBounded) {
+  dbc::Signal s;
+  s.start_bit = 2147483640;
+  s.size = 8;
+  s.little_endian = false;
+  const std::vector<int64_t> bits = occupied_bits(s);
+  ASSERT_EQ(bits.size(), 8u);
+  for (const int64_t bit : bits) {
+    EXPECT_GE(bit, 0);
+    EXPECT_LE(bit, 2147483655);
+  }
 }
 
 TEST(Bits, EmptySignalOccupiesNothing) {
@@ -77,6 +91,17 @@ TEST(Validator, SignalBeyondPayloadIsAnError) {
   const std::string src =
       "BO_ 100 A: 8 ECU\n"
       " SG_ X : 60|8@1+ (1,0) [0|0] \"\" ECU\n";
+  DiagnosticSink parse_diags;
+  DiagnosticSink diags;
+  validate(parse_text(src, parse_diags), diags);
+  EXPECT_TRUE(diags.has_code("DBC0002"));
+}
+
+// The bit walk must report a hostile start bit, not crash on signed overflow.
+TEST(Validator, HostileStartBitReportsBeyondPayload) {
+  const std::string src =
+      "BO_ 100 A: 64 ECU\n"
+      " SG_ X : 2147483640|8@0+ (1,0) [0|0] \"\" ECU\n";
   DiagnosticSink parse_diags;
   DiagnosticSink diags;
   validate(parse_text(src, parse_diags), diags);
@@ -217,16 +242,45 @@ TEST(Validator, CanFdStartBitBeyond63IsAllowed) {
   EXPECT_FALSE(diags.has_code("DBC0002"));
 }
 
-TEST(Validator, DuplicateMuxValueIsAnError) {
+// DBC0011 is about reachability, not identity: a mux value is a branch selector, so many signals
+// may share it, but the multiplexor must be wide enough to carry it.
+TEST(Validator, UnreachableMuxValueWarns) {
   const std::string src =
       "BO_ 100 A: 8 ECU\n"
-      " SG_ Mux M : 0|8@1+ (1,0) [0|0] \"\" ECU\n"
-      " SG_ First m2 : 8|8@1+ (1,0) [0|0] \"\" ECU\n"
-      " SG_ Second m2 : 16|8@1+ (1,0) [0|0] \"\" ECU\n";
+      " SG_ Mux M : 0|1@1+ (1,0) [0|0] \"\" ECU\n"
+      " SG_ Val m2 : 8|8@1+ (1,0) [0|0] \"\" ECU\n";
   DiagnosticSink parse_diags;
   DiagnosticSink diags;
   validate(parse_text(src, parse_diags), diags);
-  EXPECT_TRUE(diags.has_code("DBC0011"));
+  EXPECT_EQ(count_code(diags, "DBC0011"), 1u);
+  EXPECT_TRUE(is_warning("DBC0011"));
+}
+
+// The tesla_can pattern: 15 signals all under branch 0 of a one-bit multiplexor is legal.
+TEST(Validator, ManySignalsMayShareAReachableMuxValue) {
+  std::string src =
+      "BO_ 100 A: 8 ECU\n"
+      " SG_ Mux M : 0|1@1+ (1,0) [0|0] \"\" ECU\n";
+  for (int i = 1; i <= 15; ++i) {
+    src += " SG_ S" + std::to_string(i) + " m0 : " + std::to_string(i) +
+           "|1@1+ (1,0) [0|0] \"\" ECU\n";
+  }
+  DiagnosticSink parse_diags;
+  DiagnosticSink diags;
+  validate(parse_text(src, parse_diags), diags);
+  EXPECT_EQ(count_code(diags, "DBC0011"), 0u);
+}
+
+// A tagged signal with no multiplexor is DBC0005's problem, not DBC0011's.
+TEST(Validator, TaggedSignalWithoutMultiplexorHasNoMuxValueDiagnostic) {
+  const std::string src =
+      "BO_ 100 A: 8 ECU\n"
+      " SG_ Val m2 : 8|8@1+ (1,0) [0|0] \"\" ECU\n";
+  DiagnosticSink parse_diags;
+  DiagnosticSink diags;
+  validate(parse_text(src, parse_diags), diags);
+  EXPECT_EQ(count_code(diags, "DBC0011"), 0u);
+  EXPECT_EQ(count_code(diags, "DBC0005"), 1u);
 }
 
 TEST(Validator, ValtypeOnNarrowSignalIsAnError) {

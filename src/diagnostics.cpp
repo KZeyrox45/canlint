@@ -16,5 +16,6 @@ bool DiagnosticSink::has_code(std::string_view code) const {
 const std::vector<Diagnostic>& DiagnosticSink::all() const { return items_; }
 
 bool is_warning(std::string_view code) {
-  return code == "DBC0005" || code == "DBC0008" || code == "DBC0100" || code == "DBC0101";
+  return code == "DBC0005" || code == "DBC0008" || code == "DBC0011" || code == "DBC0100" ||
+         code == "DBC0101";
 }

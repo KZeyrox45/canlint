@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <vector>
 
 #include "dbc/ast.h"
@@ -13,5 +14,6 @@
 //
 // This is the single definition of bit occupancy: the validator and the codec both call it.
 // Callers bound the signal first; validate() rejects size 0 and size > 64 before calling, so the
-// loop never allocates more than 64 entries.
-std::vector<int> occupied_bits(const dbc::Signal& s);
+// loop never allocates more than 64 entries. The walk is 64-bit: a hostile start_bit may exceed
+// INT_MAX, and narrowing it first would make the arithmetic overflow.
+std::vector<int64_t> occupied_bits(const dbc::Signal& s);
