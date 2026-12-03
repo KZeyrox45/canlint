@@ -1,6 +1,6 @@
 # Differential test report
 
-Generated 2026-12-02 at commit `69f64dc`.
+Generated 2026-12-03 at commit `4c9d772`.
 Corpus: `corpus/opendbc/opendbc/dbc` (58 standalone DBC files from commaai/opendbc).
 Frames per file: 200
 canlint: `build/Debug/canlint.exe` (MSVC Debug)

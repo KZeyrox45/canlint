@@ -1,9 +1,9 @@
 # Testing a DBC decoder against an independent implementation
 
-canlint reads a DBC file, checks it against twelve rules and decodes CAN logs. Its unit tests all pass.
-None of that answers the question a user actually has: on my database, does canlint produce the same
-numbers as the tool I already trust? That is what a differential test measures, and it is the only
-test that found a defect in code somebody had reviewed.
+canlint reads a DBC file, checks it against twelve rules and decodes CAN logs. Its unit tests all
+pass. None of that answers the question a user actually has: on my database, does canlint
+produce the same numbers as the tool I already trust? That is what a differential test measures,
+and it is the only test that found a defect in code somebody had reviewed.
 
 ## Why not just write more unit tests
 
@@ -21,12 +21,13 @@ self-written test can produce it.
 ## Generating frames: same bytes every run
 
 A run is only useful if a reported mismatch can be reproduced, so the generator is deterministic.
-Payload bytes come from `random.Random(seed)`; the generator's default and the published run both use
-seed 42. There is no clock and no `os.urandom`. Timestamps start at `1700000000000000` µs and advance
-by `10000` µs per frame. Messages are taken in DBC order; each round, every message gets a random
-payload as long as its declared `length`. The generator writes `timestamp_us,id,data_hex` as CSV,
-lowercase hex and no `0x` prefix — text the log reader must accept, so generation exercises the input
-path. An extended frame is written as `frame_id | 0x80000000`, the encoding the DBC itself uses.
+Payload bytes come from `random.Random(seed)`; the generator's default and the published run both
+use seed 42. There is no clock and no `os.urandom`. Timestamps start at `1700000000000000` µs and
+advance by `10000` µs per frame. Messages are taken in DBC order; each round, every message gets a
+random payload as long as its declared `length`. The generator writes `timestamp_us,id,data_hex` as
+CSV, lowercase hex and no `0x` prefix — text the log reader must accept, so generation exercises the
+input path. An extended frame is written as `frame_id | 0x80000000`, the encoding the DBC itself
+uses.
 
 ## The oracle, and the two settings that matter
 
@@ -45,10 +46,11 @@ value with no declared branch — the oracle records an empty signal map for tha
 going. The frame stays in the comparison; every signal canlint decoded is reported as
 `expected=missing`. The oracle had no answer; canlint had one.
 
-The comparison is numeric, not textual. Frames are keyed by `(timestamp, id)`, because one id repeats
-and a missing frame would otherwise be hidden by a later one. Message name, signal-name set and each
-value must match: within `1e-9` relative tolerance, or `1e-9` absolute when the expected value is
-zero, where a relative tolerance would be zero too and every float rounding error would fail.
+The comparison is numeric, not textual. Frames are keyed by `(timestamp, id)`, because one id
+repeats and a missing frame would otherwise be hidden by a later one. Message name, signal-name set
+and each value must match: within `1e-9` relative tolerance, or `1e-9` absolute when the expected
+value is zero, where a relative tolerance would be zero too and every float rounding error would
+fail.
 
 ## Reading 36 / 14 / 8
 
@@ -77,33 +79,34 @@ One file did produce `actual=missing`: canlint dropped a signal `cantools` decod
 SG_ MO2_Mp_Code m : 6|2@1+ (1,0) [0|3] "" Gateway
 ```
 
-A bare lowercase `m` means the same as `M`: this signal is the multiplexor. canlint's parser accepted
-`M` and `m<number>`, treated bare `m` as neither, and discarded the whole `SG_` line. `cantools`
-accepted it. Three lines, all `actual=missing`, in one file — easy to dismiss as an oracle quirk.
+A bare lowercase `m` means the same as `M`: this signal is the multiplexor. canlint's parser
+accepted `M` and `m<number>`, treated bare `m` as neither, and discarded the whole `SG_` line.
+`cantools` accepted it. Three lines, all `actual=missing`, in one file — easy to dismiss as an
+oracle quirk.
 
-The fix was two lines in the parser, not a tolerance or an exception list. The harness was left alone
-and re-run; the published report holds 2,178 mismatch lines and every one is `expected=missing`, so
-the three `actual=missing` lines above are gone. Bending the harness to accept the old behaviour would
-have preserved a real defect and destroyed the evidence for it.
+The fix was two lines in the parser, not a tolerance or an exception list. The harness was left
+alone and re-run; the published report holds 2,178 mismatch lines and every one is
+`expected=missing`, so the three `actual=missing` lines above are gone. Bending the harness to
+accept the old behaviour would have preserved a real defect and destroyed the evidence for it.
 
 ## What the harness cannot see
 
-The tolerance is a blind spot by construction: a difference smaller than `1e-9` relative passes, so a
-factor applied at the wrong point in a chain of multiplications can hide inside it. Larger: decoded
-values are doubles, so a raw integer above 2^53 loses its low bits, and the comparison converts both
-to double. A 56-bit value of `46,787,904,642,420,106` prints as `46787904642420104`; the harness
-calls that agreement.
+The tolerance is a blind spot by construction: a difference smaller than `1e-9` relative passes,
+so a factor applied at the wrong point in a chain of multiplications can hide inside it. Larger:
+decoded values are doubles, so a raw integer above 2^53 loses its low bits, and the comparison
+converts both to double. A 56-bit value of `46,787,904,642,420,106` prints as `46787904642420104`;
+the harness calls that agreement.
 
-Extended multiplexing is outside the comparison. `SG_MUL_VAL_` is skipped with a `DBC0100` notice, so
-any frame whose signal set depends on an extended range is compared on the signals canlint happened
-to parse. The three `vw_pq.dbc` lines are the visible edge of that gap, not its size.
+Extended multiplexing is outside the comparison. `SG_MUL_VAL_` is skipped with a `DBC0100` notice,
+so any frame whose signal set depends on an extended range is compared on the signals canlint
+happened to parse. The three `vw_pq.dbc` lines are the visible edge of that gap, not its size.
 
 Nor can the harness see a bug both implementations share. It sees only frames it generated: random
 payloads, 200 per file, no real bus traffic, no checksums, no state between frames. Random bytes
-rarely form a plausible sequence, so an error that only appears on realistic data — a slowly changing
-counter, a selector that stays in one branch — may never be triggered. And 2,178 lines of "the oracle
-refused this frame" are not proofs that canlint is right; they are places where the two tools apply
-different policies.
+rarely form a plausible sequence, so an error that only appears on realistic data — a slowly
+changing counter, a selector that stays in one branch — may never be triggered. And 2,178 lines of
+"the oracle refused this frame" are not proofs that canlint is right; they are places where the two
+tools apply different policies.
 
 ## What I would do differently
 

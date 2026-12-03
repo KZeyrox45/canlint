@@ -39,7 +39,7 @@ the binary in `build\Debug\canlint.exe` and ctest needs `-C Debug`. On a single-
 `-DCMAKE_BUILD_TYPE=Release` and drop `-C Debug` from the build and test commands.
 
 ```
-100% tests passed out of 90
+100% tests passed out of 103
 ```
 
 ## Corpus
@@ -64,10 +64,12 @@ commands:
 
 lint also accepts --json to print the report as JSON.
 bench also accepts --frames N (default 1000000).
+decode and bench print rule diagnostics to stderr but still exit 0.
 ```
 
-An unknown command, a missing argument or an unreadable file exits 2. A file with at least one error
-exits 1. Warnings alone exit 0.
+An unknown command, a missing argument or an unreadable file exits 2. `decode` and `bench` print
+rule diagnostics to stderr without failing, so a streaming run is never interrupted by a lint
+finding; `lint` is the command whose exit code reports rule violations.
 
 ### lint
 
@@ -77,15 +79,15 @@ build\Debug\canlint.exe lint corpus\opendbc\opendbc\dbc\toyota_prius_2010_pt.dbc
 
 ```
 corpus\opendbc\opendbc\dbc\toyota_prius_2010_pt.dbc:4: warning DBC0100 skipping unsupported section 'NS_'
-corpus\opendbc\opendbc\dbc\toyota_prius_2010_pt.dbc:5: warning DBC0100 skipping unsupported section 'NS_DESC_'
-corpus\opendbc\opendbc\dbc\toyota_prius_2010_pt.dbc:6: warning DBC0100 skipping unsupported section 'CM_'
+corpus\opendbc\opendbc\dbc\toyota_prius_2010_pt.dbc:34: warning DBC0100 skipping unsupported section 'BS_'
+corpus\opendbc\opendbc\dbc\toyota_prius_2010_pt.dbc:36: warning DBC0100 skipping unsupported section 'BU_'
 …
 ```
 
-That file yields 49 diagnostics, all `DBC0100` notices for sections canlint does not read (26
-messages and 78 signals were still parsed), so it exits 0. A rule violation exits 1 —
-`build\Debug\canlint.exe lint examples\hostile.dbc` on the 14-line file in this repo prints three
-errors and one skipped line:
+That file yields 21 diagnostics, all `DBC0100` notices for sections canlint does not read (26
+messages and 78 signals were still parsed), so it exits 0. A DBC file with at least one error exits
+1; warnings alone exit 0. `build\Debug\canlint.exe lint examples\hostile.dbc` on the 14-line file in
+this repo prints three errors and one skipped line:
 
 ```
 examples\hostile.dbc:4: warning DBC0100 malformed SG_ line, skipped
@@ -122,8 +124,10 @@ decoded 4 frames, 0 skipped lines, 1 unknown ids
 ```
 
 One JSON object per frame on stdout; the counts go to stderr. Malformed log lines are counted in
-`skipped lines` and never abort the stream. The log is candump `-L` format `(timestamp) iface ID#HEX`
-or CSV with the header `timestamp_us,id,data_hex`; `examples/demo.log` is the four-line file above.
+`skipped lines` and never abort the stream. Rule diagnostics also go to stderr in the same format as
+`lint`, but `decode` still exits 0. The log is candump `-L` format `(timestamp) iface ID#HEX` or CSV
+with the header `timestamp_us,id,data_hex`; `examples/demo.log` holds four frames, and the fourth id
+`7FF` is not in this DBC, so it prints no JSON object.
 
 ### bench
 
@@ -137,7 +141,8 @@ frames=200000 seconds=2.727 frames_per_second=73336.4 peak_rss_kb=5140
 
 MSVC Debug build, same binary for every row. Timed region: frame generation, id lookup, mux
 selection, bit extraction, scaling and the whole JSON line; parsing the DBC and reading peak RSS sit
-outside the timer.
+outside the timer. Messages with length 0 or above 64 bytes are skipped before the loop: they have
+no frame to measure.
 
 | frames | seconds | frames/s | measured as | peak RSS |
 | --- | --- | --- | --- | --- |
@@ -154,9 +159,9 @@ build. Debug builds are not Release builds, and no Release number is published h
 
 ## Rules
 
-Codes are stable and meant to be grepped in CI logs. `DBC0005` and `DBC0008` are warnings; the other
-ten are errors. `DBC0100` (unsupported or malformed line, skipped) and `DBC0101` (unknown `valtype`)
-are parse notices and never fail a run on their own.
+Codes are stable and meant to be grepped in CI logs. `DBC0005`, `DBC0008` and `DBC0011` are
+warnings; the other nine are errors. `DBC0100` (unsupported or malformed line, skipped) and
+`DBC0101` (unknown `SIG_VALTYPE_` target) are parse notices and never fail a run on their own.
 
 | code | severity | rule |
 | --- | --- | --- |
@@ -170,7 +175,7 @@ are parse notices and never fail a run on their own.
 | DBC0008 | warning | `VAL_` names a message or signal that does not exist |
 | DBC0009 | error | a message is longer than 64 bytes |
 | DBC0010 | error | a signal has size 0 |
-| DBC0011 | error | two signals under the same multiplexor reuse a mux value |
+| DBC0011 | warning | a signal's mux value is not representable by the multiplexor's signal width |
 | DBC0012 | error | `valtype` 1 or 2 (float, double) on a signal that is not 32 or 64 bits wide |
 
 ## Differential test against cantools
@@ -183,6 +188,12 @@ are parse notices and never fail a run on their own.
 run: 8 file(s) skipped (cantools cannot load)
 run: 58 file(s), 2178 mismatch line(s); report: report\disagreements.md
 ```
+
+Those 2,178 mismatches are the known, reviewed state of the corpus. The scheduled workflow passes
+`--allow-known tests\differential\known_mismatches.txt`, a checked-in per-file count generated from
+this run. With a baseline the harness fails only when a dirty file's count changes, a dirty file is
+missing from the baseline, or a listed file is no longer compared; a new file that decodes cleanly
+does not fail. Without `--allow-known`, any mismatch still fails, as before.
 
 Of 58 files, 36 decode identically, 14 disagree on at least one frame, and 8 cannot be loaded by
 cantools at all. All 2,178 disagreement lines are `expected=missing`: in 208 frames cantools raised
@@ -206,9 +217,6 @@ which carries neither.
 - Peak RSS is implemented for Windows, Linux and macOS, but only the Windows branch has been run.
 - candump timestamps with more than 6 fractional digits are rejected whole: a nanosecond log reads as
   100% skipped lines.
-- `start_bit` is parsed as `uint32_t` and narrowed to `int` when its bits are walked. In a frame
-  larger than 8 bytes, an absurd value above `INT_MAX` wraps negative and is reported as "extends
-  past the payload" rather than as an unrepresentable start bit.
 - The throughput numbers above are a Debug build on one laptop; they are not a portable claim.
 
 ## Licence

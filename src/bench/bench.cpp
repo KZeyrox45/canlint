@@ -97,7 +97,8 @@ BenchResult run_bench(const dbc::Database& db, uint64_t frames) {
   }
   const double elapsed =
       std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-  // A sink that swallowed every write would make the rate above meaningless, not fast.
+  // A sink that swallowed every write would make the rate above meaningless, not fast. This guard
+  // is inert in a release build: NDEBUG compiles the assert out.
   assert(sink_buf.bytes() > 0);
 
   result.frames = frames;
