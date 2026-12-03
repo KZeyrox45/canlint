@@ -20,12 +20,13 @@ self-written test can produce it.
 
 ## Generating frames: same bytes every run
 
-A run is only useful if a reported mismatch can be reproduced, so the generator is deterministic. Payload bytes come from `random.Random(seed)`, default seed 0: no clock, no
-`os.urandom`. Timestamps start at `1700000000000000` µs and advance by `10000` µs per frame. Messages
-are taken in DBC order; each round, every message gets a random payload as long as its declared
-`length`. The generator writes `timestamp_us,id,data_hex` as CSV, lowercase hex and no `0x` prefix —
-text the log reader must accept, so generation exercises the input path. An extended frame is
-written as `frame_id | 0x80000000`, the encoding the DBC itself uses.
+A run is only useful if a reported mismatch can be reproduced, so the generator is deterministic.
+Payload bytes come from `random.Random(seed)`; the generator's default and the published run both use
+seed 42. There is no clock and no `os.urandom`. Timestamps start at `1700000000000000` µs and advance
+by `10000` µs per frame. Messages are taken in DBC order; each round, every message gets a random
+payload as long as its declared `length`. The generator writes `timestamp_us,id,data_hex` as CSV,
+lowercase hex and no `0x` prefix — text the log reader must accept, so generation exercises the input
+path. An extended frame is written as `frame_id | 0x80000000`, the encoding the DBC itself uses.
 
 ## The oracle, and the two settings that matter
 
@@ -81,9 +82,9 @@ A bare lowercase `m` means the same as `M`: this signal is the multiplexor. canl
 accepted it. Three lines, all `actual=missing`, in one file — easy to dismiss as an oracle quirk.
 
 The fix was two lines in the parser, not a tolerance or an exception list. The harness was left alone
-and re-run, and the count changed from 2,190 mismatch lines with 3 `actual=missing` to 2,178 with
-none. Bending the harness to accept the old behaviour would have preserved a real defect and
-destroyed the evidence for it.
+and re-run; the published report holds 2,178 mismatch lines and every one is `expected=missing`, so
+the three `actual=missing` lines above are gone. Bending the harness to accept the old behaviour would
+have preserved a real defect and destroyed the evidence for it.
 
 ## What the harness cannot see
 

@@ -142,14 +142,15 @@ outside the timer.
 | frames | seconds | frames/s | measured as | peak RSS |
 | --- | --- | --- | --- | --- |
 | 200,000 | 2.727 | 73,336.4 | (burst) | 5,140 KB |
-| 600,000 | 20.143 | 29,787.0 | (sustained) | 5,128 KB |
-| 1,000,000 | 32.228 | 31,028.5 | (sustained) | 5,128 KB |
-| 1,000,000 | 33.104 | 30,207.7 | (sustained) | 5,132 KB |
+| 600,000 | 14.155 | 42,389.0 | (sustained) | 5,136 KB |
+| 1,000,000 | 25.670 | 38,955.8 | (sustained) | 5,124 KB |
+| 1,000,000 | 26.542 | 37,675.7 | (sustained) | 5,144 KB |
 
-The 200,000-frame run is a burst: it finishes before the CPU settles. Runs long enough to keep the
-machine under load land at 29.8k–31.0k frames/s on this laptop, and that range is the throughput
-figure; the burst number is not. Debug builds are not Release builds, and no Release number is
-published here.
+The 200,000-frame run is a burst: it finishes before the CPU settles. The three long rows were
+re-measured on 2026-12-03 and land at 37.7k–42.4k frames/s on this laptop; that range is the throughput
+figure, and the burst number is not. Absolute numbers move with machine load: the same binary measured
+29.8k–31.0k frames/s in an earlier session, so the range is a property of the machine state, not of the
+build. Debug builds are not Release builds, and no Release number is published here.
 
 ## Rules
 
