@@ -1,5 +1,8 @@
 # canlint
 
+[![CI](https://github.com/KZeyrox45/canlint/actions/workflows/ci.yml/badge.svg)](https://github.com/KZeyrox45/canlint/actions/workflows/ci.yml)
+[![Differential](https://github.com/KZeyrox45/canlint/actions/workflows/differential.yml/badge.svg)](https://github.com/KZeyrox45/canlint/actions/workflows/differential.yml)
+
 canlint is a command-line linter and streaming decoder for DBC (CAN database) files, written in
 C++20 with no third-party runtime dependency. It checks a database against twelve named rules,
 decodes candump and CSV logs to JSON lines one frame at a time, and reports its own decode
@@ -139,10 +142,19 @@ build\Debug\canlint.exe bench corpus\opendbc\opendbc\dbc\toyota_prius_2010_pt.db
 frames=200000 seconds=2.727 frames_per_second=73336.4 peak_rss_kb=5140
 ```
 
-MSVC Debug build, same binary for every row. Timed region: frame generation, id lookup, mux
+MSVC build, same binary for every row. Timed region: frame generation, id lookup, mux
 selection, bit extraction, scaling and the whole JSON line; parsing the DBC and reading peak RSS sit
 outside the timer. Messages with length 0 or above 64 bytes are skipped before the loop: they have
 no frame to measure.
+
+Release build (`build-release\Release\canlint.exe`), measured 2026-12-04:
+
+| frames | seconds | frames/s | measured as | peak RSS |
+| --- | --- | --- | --- | --- |
+| 200,000 | 0.550 | 363,340.1 | (burst) | 5,084 KB |
+| 1,000,000 | 2.769 | 361,099.7 | (sustained) | 4,504 KB |
+
+Debug build (`build\Debug\canlint.exe`), measured 2026-12-02 and 2026-12-03:
 
 | frames | seconds | frames/s | measured as | peak RSS |
 | --- | --- | --- | --- | --- |
@@ -151,11 +163,11 @@ no frame to measure.
 | 1,000,000 | 25.670 | 38,955.8 | (sustained) | 5,124 KB |
 | 1,000,000 | 26.542 | 37,675.7 | (sustained) | 5,144 KB |
 
-The 200,000-frame run is a burst: it finishes before the CPU settles. The three long rows were
-re-measured on 2026-12-03 and land at 37.7k–42.4k frames/s on this laptop; that range is the throughput
-figure, and the burst number is not. Absolute numbers move with machine load: the same binary measured
-29.8k–31.0k frames/s in an earlier session, so the range is a property of the machine state, not of the
-build. Debug builds are not Release builds, and no Release number is published here.
+The 200,000-frame runs are bursts: they finish before the CPU settles. The Debug long rows were
+re-measured on 2026-12-03 and land at 37.7k–42.4k frames/s on this laptop. Absolute numbers move with
+machine load and with build configuration: the same Debug binary measured 29.8k–31.0k frames/s in an
+earlier session, and the Release build is roughly 9x faster than Debug. Peak RSS stays flat across
+frame counts, which is what the streaming design is for.
 
 ## Rules
 
