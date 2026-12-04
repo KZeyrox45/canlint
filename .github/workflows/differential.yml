@@ -2,6 +2,13 @@ name: Differential
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "tools/**"
+      - ".github/workflows/differential.yml"
   schedule:
     # Weekly: the corpus moves, so re-check agreement even without a push.
     - cron: "0 4 * * 1"

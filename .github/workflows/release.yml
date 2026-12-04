@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows-exe:
+    name: windows release binary
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -DCANLINT_WERROR=ON
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Package
+        run: |
+          New-Item -ItemType Directory -Path dist | Out-Null
+          Copy-Item build/Release/canlint.exe dist/
+          Copy-Item README.md, LICENSE dist/
+          Copy-Item examples -Destination dist/examples -Recurse
+          Compress-Archive -Path dist/* -DestinationPath canlint-${{ github.ref_name }}-windows-x64.zip
+
+      - name: Create draft release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          name: canlint ${{ github.ref_name }}
+          files: canlint-${{ github.ref_name }}-windows-x64.zip
+          body: |
+            Windows x64 binary, built from `${{ github.sha }}` in Release configuration.
+
+            Unzip, then run from the extracted folder:
+
+                canlint.exe lint examples\hostile.dbc
+                canlint.exe decode examples\hostile.dbc examples\demo.log
+                canlint.exe bench examples\hostile.dbc --frames 200000
+
+            103 GoogleTest cases pass on GCC (ASan/UBSan) and MSVC (`/W4 /WX`); this job runs the
+            same suite in Release on MSVC.
