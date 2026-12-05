@@ -20,7 +20,7 @@ jobs:
             cxx_flags: ""
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # CMAKE_CXX_FLAGS holds the toolchain defaults on MSVC (/EHsc among them), so it is only
       # overridden on the leg that has extra flags; an empty override breaks the MSVC build.

@@ -13,7 +13,7 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Configure
         run: cmake -B build -DCANLINT_WERROR=ON
@@ -33,7 +33,7 @@ jobs:
           Compress-Archive -Path dist/* -DestinationPath canlint-${{ github.ref_name }}-windows-x64.zip
 
       - name: Create draft release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           draft: true
           name: canlint ${{ github.ref_name }}
